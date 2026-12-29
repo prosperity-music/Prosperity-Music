@@ -1,0 +1,608 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Prosperity Music — GitHub Social Backend Tester</title>
+  <style>
+    :root {
+      --bg: #0A0E17;
+      --card: #121826;
+      --card2: #192235;
+      --ink: #F8FAFC;
+      --muted: #94A3B8;
+      --accent: #3B82F6;
+      --cyan: #38BDF8;
+      --green: #10B981;
+      --red: #EF4444;
+      --border: rgba(255,255,255,0.08);
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--ink); padding: 20px; }
+    .wrap { max-width: 960px; margin: 0 auto; display: grid; gap: 16px; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 18px; }
+    .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+    .between { justify-content: space-between; }
+    h1, h2, h3 { margin: 0 0 8px 0; }
+    h1 { font-size: 22px; }
+    h2 { font-size: 16px; color: var(--cyan); }
+    .muted { color: var(--muted); font-size: 13px; }
+    input, textarea, select {
+      width: 100%; background: var(--card2); color: var(--ink); border: 1px solid var(--border);
+      border-radius: 10px; padding: 10px 12px; font-size: 14px; outline: none;
+    }
+    button {
+      background: var(--accent); color: white; border: none; border-radius: 10px;
+      padding: 10px 16px; font-weight: 600; cursor: pointer; font-size: 13px;
+    }
+    button.secondary { background: var(--card2); border: 1px solid var(--border); }
+    button.green { background: var(--green); color: #042f2e; }
+    button.red { background: var(--red); }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    .avatar { width: 48px; height: 48px; border-radius: 50%; object-fit: cover; background: var(--card2); }
+    .badge { padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 700; background: var(--card2); border: 1px solid var(--border); }
+    .badge.pub { color: #6EE7B7; border-color: #10B98155; }
+    .badge.priv { color: #FCD34D; border-color: #F59E0B55; }
+    .tabs { display: flex; gap: 8px; }
+    .tab { flex: 1; text-align: center; padding: 10px; border-radius: 10px; background: var(--card2); cursor: pointer; font-weight: 600; font-size: 13px; }
+    .tab.active { background: var(--accent); }
+    .list { display: grid; gap: 8px; margin-top: 10px; }
+    .item { background: var(--card2); border-radius: 12px; padding: 10px 12px; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .banner { padding: 10px 14px; border-radius: 10px; font-size: 13px; display: none; }
+    .banner.ok { display: block; background: #10B98122; color: #6EE7B7; border: 1px solid #10B98144; }
+    .banner.err { display: block; background: #EF444422; color: #FCA5A5; border: 1px solid #EF444444; }
+    .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
+    code { background: #00000055; padding: 2px 6px; border-radius: 6px; color: var(--cyan); }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <div class="row between">
+    <div>
+      <h1>Prosperity Music — GitHub Social Backend Testbench</h1>
+      <div class="muted">Test 2 accounts (open Normal + Incognito window) · Public/Private Repos · Dummy Data · Follow Accept/Decline</div>
+    </div>
+    <span class="badge">Local Proxy Active</span>
+  </div>
+
+  <div id="statusBanner" class="banner"></div>
+
+  <!-- AUTH CARD -->
+  <div class="card" id="authCard">
+    <h2>1. Connect to GitHub</h2>
+    <div id="loggedOutView">
+      <p class="muted">Click below to sign in via GitHub Device Flow (same flow as the Android app).</p>
+      <div class="row">
+        <button id="btnDeviceLogin" onclick="startDeviceLogin()">Connect with GitHub</button>
+        <button class="secondary" onclick="toggleTokenBox()">Or Use Token</button>
+      </div>
+      <div id="deviceBox" style="display:none; margin-top:12px;" class="card2 item">
+        <div>
+          <div class="muted">Code copied! Paste it on GitHub:</div>
+          <div style="font-size:22px; font-weight:800; color:var(--cyan)" id="deviceCodeText">----</div>
+        </div>
+        <div class="row">
+          <button onclick="openDeviceUrl()">Open GitHub</button>
+          <button class="green" onclick="pollDeviceNow()">I Authorized — Check Now</button>
+          <button class="secondary" onclick="cancelDeviceLogin()">Cancel</button>
+        </div>
+      </div>
+      <div id="tokenBox" style="display:none; margin-top:12px;" class="row">
+        <input id="tokenInput" placeholder="Paste GitHub PAT (repo + read:user)" style="flex:1" />
+        <button onclick="loginWithToken()">Connect</button>
+      </div>
+    </div>
+
+    <div id="loggedInView" style="display:none">
+      <div class="row between">
+        <div class="row">
+          <img id="meAvatar" class="avatar" />
+          <div>
+            <div style="font-weight:700; font-size:16px" id="meName"></div>
+            <div class="muted" id="meHandle"></div>
+          </div>
+        </div>
+        <button class="secondary" onclick="signOut()">Sign Out</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- PROFILE & DUMMY DATA SYNC -->
+  <div class="card" id="syncCard" style="display:none">
+    <h2>2. My Profile &amp; Dummy Data Backend</h2>
+    <div class="grid2" style="margin-bottom:10px">
+      <div>
+        <div class="muted">Display Name</div>
+        <input id="inDisplayName" placeholder="e.g. Rohan Music" />
+      </div>
+      <div>
+        <div class="muted">Visibility (Public / Private)</div>
+        <select id="inVisibility">
+          <option value="private">Private (Only Accepted Followers see library)</option>
+          <option value="public">Public (Anyone can view library)</option>
+        </select>
+      </div>
+    </div>
+    <div style="margin-bottom:10px">
+      <div class="muted">Bio</div>
+      <input id="inBio" placeholder="Music lover · Prosperity Music" />
+    </div>
+    <div class="row">
+      <button class="green" onclick="syncDummyData()">Generate Dummy Data &amp; Sync to GitHub</button>
+      <span class="muted">Creates 10 Songs, 3 Albums, 2 Playlists, 3 Artists, 2 Podcasts in <code>prosperity-data</code></span>
+    </div>
+  </div>
+
+  <!-- TABS -->
+  <div class="tabs">
+    <div class="tab active" onclick="switchTab(0)">Search Users</div>
+    <div class="tab" onclick="switchTab(1)">Follow Requests <span id="reqCount">(0)</span></div>
+    <div class="tab" onclick="switchTab(2)">View Profile &amp; Data</div>
+  </div>
+
+  <!-- TAB 0: SEARCH -->
+  <div class="card" id="tab0">
+    <h2>3. Global Phonetic Username Search</h2>
+    <div class="row">
+      <input id="searchInput" placeholder="Type full or partial username (e.g. paj, rohn, rohan)..." style="flex:1" />
+      <button onclick="searchUsers()">Search</button>
+    </div>
+    <div id="searchResults" class="list"></div>
+  </div>
+
+  <!-- TAB 1: REQUESTS -->
+  <div class="card" id="tab1" style="display:none">
+    <div class="row between">
+      <h2>4. Incoming Follow Requests (Accept / Decline)</h2>
+      <button class="secondary" onclick="loadIncomingRequests()">Refresh + Auto-Accept Invites</button>
+    </div>
+    <div id="requestsList" class="list"></div>
+  </div>
+
+  <!-- TAB 2: VIEW PROFILE -->
+  <div class="card" id="tab2" style="display:none">
+    <div class="row between">
+      <h2>5. Viewed Profile &amp; Backend Data</h2>
+      <div class="row">
+        <input id="directUserInput" placeholder="Or enter @username directly" style="width:200px" />
+        <button class="secondary" onclick="openProfile(document.getElementById('directUserInput').value)">Load</button>
+      </div>
+    </div>
+    <div id="profileView" style="margin-top:12px"></div>
+  </div>
+</div>
+
+<script>
+const INBOX_REPO = 'prosperity-inbox';
+const DATA_REPO = 'prosperity-data';
+const TOPIC = 'prosperity-music-profile';
+const FOLLOW_PREFIX = 'FOLLOW:@';
+let CLIENT_ID = '';
+let pollTimer = null;
+let lastVerifyUrl = 'https://github.com/login/device';
+let activeDeviceCode = null;
+let activeIntervalMs = 5000;
+
+const sessionKey = 'prosperity_gh_session';
+const etagCache = new Map();
+
+function getSession() {
+  try { return JSON.parse(localStorage.getItem(sessionKey) || 'null'); } catch { return null; }
+}
+function setSession(s) {
+  if (s) localStorage.setItem(sessionKey, JSON.stringify(s));
+  else localStorage.removeItem(sessionKey);
+  renderAuth();
+}
+function showMsg(text, isErr = false) {
+  const el = document.getElementById('statusBanner');
+  el.className = 'banner ' + (isErr ? 'err' : 'ok');
+  el.textContent = text;
+}
+function toggleTokenBox() {
+  const b = document.getElementById('tokenBox');
+  b.style.display = b.style.display === 'none' ? 'flex' : 'none';
+}
+function switchTab(idx) {
+  document.querySelectorAll('.tab').forEach((t, i) => t.classList.toggle('active', i === idx));
+  [0, 1, 2].forEach(i => document.getElementById('tab' + i).style.display = i === idx ? 'block' : 'none');
+}
+
+function skeleton(input) {
+  const clean = (input || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  const vowels = new Set(['a','e','i','o','u']);
+  let out = '', prev = '';
+  for (let i = 0; i < clean.length; i++) {
+    const ch = clean[i];
+    if ((i === 0 || !vowels.has(ch)) && ch !== prev) { out += ch; prev = ch; }
+  }
+  return out;
+}
+
+async function ghFetch(url, opts = {}) {
+  const s = getSession();
+  const headers = {
+    'Accept': opts.raw ? 'application/vnd.github.raw+json' : 'application/vnd.github+json',
+    ...(opts.headers || {}),
+  };
+  if (s?.token) headers['Authorization'] = 'Bearer ' + s.token;
+  if (opts.useEtag && etagCache.has(url)) headers['If-None-Match'] = etagCache.get(url).etag;
+  const resp = await fetch(url, { ...opts, headers });
+  if (resp.status === 304 && etagCache.has(url)) return { ok: true, status: 304, text: etagCache.get(url).body };
+  const text = await resp.text();
+  if (opts.useEtag && resp.ok) {
+    const etag = resp.headers.get('ETag');
+    if (etag) etagCache.set(url, { etag, body: text });
+  }
+  return { ok: resp.ok, status: resp.status, text };
+}
+
+async function startDeviceLogin() {
+  try {
+    if (!CLIENT_ID) {
+      const cfg = await (await fetch('/api/config')).json();
+      CLIENT_ID = cfg.clientId;
+    }
+    const resp = await fetch('/api/device/code', {
+      method: 'POST',
+      body: new URLSearchParams({ client_id: CLIENT_ID, scope: 'repo read:user' }),
+    });
+    const data = await resp.json();
+    if (!resp.ok) throw new Error(data.error_description || JSON.stringify(data));
+    lastVerifyUrl = data.verification_uri || 'https://github.com/login/device';
+    activeDeviceCode = data.device_code;
+    activeIntervalMs = (data.interval || 5) * 1000;
+    document.getElementById('deviceCodeText').textContent = data.user_code;
+    document.getElementById('deviceBox').style.display = 'flex';
+    try { await navigator.clipboard.writeText(data.user_code); } catch {}
+    showMsg('Code copied! Authorize on GitHub, then come back to this tab.');
+    pollDeviceToken(activeDeviceCode, activeIntervalMs);
+  } catch (e) { showMsg(e.message, true); }
+}
+function openDeviceUrl() { window.open(lastVerifyUrl, '_blank'); }
+function cancelDeviceLogin() { clearTimeout(pollTimer); activeDeviceCode = null; document.getElementById('deviceBox').style.display = 'none'; }
+
+async function pollDeviceNow() {
+  if (!activeDeviceCode) return;
+  clearTimeout(pollTimer);
+  await checkDeviceTokenOnce(activeDeviceCode, activeIntervalMs);
+}
+
+window.addEventListener('focus', () => {
+  if (activeDeviceCode && !getSession()) pollDeviceNow();
+});
+
+async function pollDeviceToken(deviceCode, intervalMs) {
+  clearTimeout(pollTimer);
+  pollTimer = setTimeout(() => checkDeviceTokenOnce(deviceCode, intervalMs), intervalMs);
+}
+
+async function checkDeviceTokenOnce(deviceCode, intervalMs) {
+  try {
+    const resp = await fetch('/api/device/token', {
+      method: 'POST',
+      body: new URLSearchParams({
+        client_id: CLIENT_ID,
+        device_code: deviceCode,
+        grant_type: 'urn:ietf:params:oauth:grant-type:device_code',
+      }),
+    });
+    const data = await resp.json();
+    if (data.access_token) {
+      activeDeviceCode = null;
+      document.getElementById('deviceBox').style.display = 'none';
+      showMsg('Got token! Loading GitHub profile...');
+      await finishTokenLogin(data.access_token);
+      return;
+    }
+    if (data.error === 'authorization_pending') {
+      showMsg('Waiting for GitHub authorization... (click Authorize on GitHub, then Check Now)');
+      return pollDeviceToken(deviceCode, intervalMs);
+    }
+    if (data.error === 'slow_down') {
+      activeIntervalMs = intervalMs + 5000;
+      return pollDeviceToken(deviceCode, activeIntervalMs);
+    }
+    activeDeviceCode = null;
+    showMsg(data.error_description || data.error || 'Login failed', true);
+  } catch (e) { showMsg(e.message, true); }
+}
+
+async function loginWithToken() {
+  const token = document.getElementById('tokenInput').value.trim();
+  if (!token) return;
+  await finishTokenLogin(token);
+}
+
+async function finishTokenLogin(token) {
+  const resp = await fetch('https://api.github.com/user', {
+    headers: { 'Accept': 'application/vnd.github+json', 'Authorization': 'Bearer ' + token },
+  });
+  const user = await resp.json();
+  if (!resp.ok) return showMsg('Invalid token: ' + (user.message || resp.status), true);
+  setSession({ token, username: user.login, displayName: user.name || user.login, avatarUrl: user.avatar_url });
+  showMsg('Signed in as @' + user.login);
+  loadIncomingRequests();
+}
+
+function signOut() {
+  clearTimeout(pollTimer);
+  setSession(null);
+  showMsg('Signed out.');
+}
+
+function renderAuth() {
+  const s = getSession();
+  document.getElementById('loggedOutView').style.display = s ? 'none' : 'block';
+  document.getElementById('loggedInView').style.display = s ? 'block' : 'none';
+  document.getElementById('syncCard').style.display = s ? 'block' : 'none';
+  if (s) {
+    document.getElementById('meAvatar').src = s.avatarUrl || '';
+    document.getElementById('meName').textContent = s.displayName || s.username;
+    document.getElementById('meHandle').textContent = '@' + s.username;
+    document.getElementById('inDisplayName').value = s.displayName || s.username;
+  }
+}
+
+async function ensureRepo(owner, repo, isPrivate, description) {
+  const check = await ghFetch(`https://api.github.com/repos/${owner}/${repo}`);
+  if (check.ok) {
+    const patch = await ghFetch(`https://api.github.com/repos/${owner}/${repo}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ private: isPrivate, description }),
+    });
+    if (!patch.ok) throw new Error(`Failed updating ${repo}: ${patch.status}`);
+  } else {
+    const create = await ghFetch('https://api.github.com/user/repos', {
+      method: 'POST',
+      body: JSON.stringify({ name: repo, private: isPrivate, description, has_issues: repo === INBOX_REPO }),
+    });
+    if (!create.ok) throw new Error(`Failed creating ${repo}: ${create.status}`);
+  }
+}
+
+async function putFile(owner, repo, filePath, obj, msg) {
+  const url = `https://api.github.com/repos/${owner}/${repo}/contents/${filePath}`;
+  const cur = await ghFetch(url);
+  const sha = cur.ok ? JSON.parse(cur.text).sha : undefined;
+  const content = btoa(unescape(encodeURIComponent(JSON.stringify(obj, null, 2))));
+  const res = await ghFetch(url, {
+    method: 'PUT',
+    body: JSON.stringify({ message: msg, content, ...(sha ? { sha } : {}) }),
+  });
+  if (!res.ok) throw new Error(`Failed writing ${filePath}: ${res.status}`);
+  etagCache.delete(url);
+}
+
+function buildDummyLibrary(username) {
+  const songs = Array.from({ length: 10 }, (_, i) => ({
+    id: `dummy_song_${i + 1}`,
+    title: [`Midnight Rain`, `Neon Pulse`, `Monsoon Drive`, `Velvet Sky`, `Starlight Echo`, `Ocean Glass`, `Saffron Beats`, `Lo-Fi Chai`, `Night Train`, `Golden Hour`][i],
+    artist: [`Arijit Nova`, `Kavi`, `Lofi Collective`, `Tara`, `Pranav`][i % 5],
+    durationMs: (180 + i * 17) * 1000,
+    thumbnailUrl: `https://picsum.photos/seed/song${i}/200`,
+  }));
+  const albums = [
+    { id: 'alb_1', title: 'After Hours (Dummy)', artist: 'Arijit Nova', year: 2026, trackCount: 12 },
+    { id: 'alb_2', title: 'Monsoon Tapes', artist: 'Lofi Collective', year: 2025, trackCount: 8 },
+    { id: 'alb_3', title: 'Electric Horizon', artist: 'Tara', year: 2026, trackCount: 10 },
+  ];
+  const playlists = [
+    { id: 'pl_1', title: `${username}'s Late Night Mix`, songCount: 6, coverUrl: 'https://picsum.photos/seed/pl1/200' },
+    { id: 'pl_2', title: 'Coding & Chill', songCount: 4, coverUrl: 'https://picsum.photos/seed/pl2/200' },
+  ];
+  const artists = [
+    { id: 'art_1', name: 'Arijit Nova', followers: '1.2M' },
+    { id: 'art_2', name: 'Lofi Collective', followers: '420K' },
+    { id: 'art_3', name: 'Tara', followers: '890K' },
+  ];
+  const podcasts = [
+    { id: 'pod_1', title: 'Indie Builders India', host: 'Tech & Music', episodeCount: 24 },
+    { id: 'pod_2', title: 'Sound Design Deep Dive', host: 'AudioLab', episodeCount: 15 },
+  ];
+  return { songs, albums, playlists, artists, podcasts };
+}
+
+async function syncDummyData() {
+  const s = getSession();
+  if (!s) return showMsg('Sign in first', true);
+  try {
+    showMsg('Syncing profile & dummy library to GitHub...');
+    const displayName = document.getElementById('inDisplayName').value.trim() || s.username;
+    const bio = document.getElementById('inBio').value.trim();
+    const visibility = document.getElementById('inVisibility').value;
+    const isPrivate = visibility === 'private';
+
+    const sk = [skeleton(displayName), skeleton(s.username)].filter(Boolean).join(' ');
+    const desc = `${displayName} (@${s.username}) · ${sk} · Prosperity Music`;
+
+    await ensureRepo(s.username, INBOX_REPO, false, desc);
+    await ghFetch(`https://api.github.com/repos/${s.username}/${INBOX_REPO}/topics`, {
+      method: 'PUT',
+      body: JSON.stringify({ names: [TOPIC] }),
+    });
+    await ensureRepo(s.username, DATA_REPO, isPrivate, 'Prosperity Music library data');
+
+    const dummy = buildDummyLibrary(s.username);
+    const profile = {
+      username: s.username,
+      displayName,
+      bio,
+      avatarUrl: s.avatarUrl,
+      visibility,
+      likedCount: dummy.songs.length,
+      updatedAt: Date.now(),
+    };
+    await putFile(s.username, INBOX_REPO, 'profile.json', profile, 'Update Prosperity profile');
+    await putFile(s.username, DATA_REPO, 'likes/index.json', { total: dummy.songs.length, pages: 1, pageSize: 100, updatedAt: Date.now() }, 'Update likes index');
+    await putFile(s.username, DATA_REPO, 'likes/page_0.json', dummy.songs, 'Sync dummy songs');
+    await putFile(s.username, DATA_REPO, 'library/catalog.json', {
+      albums: dummy.albums,
+      playlists: dummy.playlists,
+      artists: dummy.artists,
+      podcasts: dummy.podcasts,
+    }, 'Sync dummy albums, playlists, artists, podcasts');
+
+    showMsg(`Synced @${s.username} (${visibility})! Dummy songs, albums, playlists, artists & podcasts saved.`);
+    openProfile(s.username);
+  } catch (e) { showMsg(e.message, true); }
+}
+
+async function searchUsers() {
+  const q = document.getElementById('searchInput').value.trim().replace(/^@/, '');
+  if (!q) return;
+  try {
+    const res = await ghFetch(`https://api.github.com/search/repositories?q=${encodeURIComponent('topic:' + TOPIC)}&per_page=100`);
+    const data = JSON.parse(res.text);
+    const qSk = skeleton(q);
+    const hits = (data.items || []).map(r => {
+      const login = r.owner?.login || '';
+      const desc = r.description || '';
+      const disp = desc.split(' (@')[0] || login;
+      return { username: login, displayName: disp, avatarUrl: r.owner?.avatar_url, desc };
+    }).filter(u => {
+      const l = u.username.toLowerCase(), d = u.displayName.toLowerCase(), ql = q.toLowerCase();
+      return l.includes(ql) || d.includes(ql) || (qSk.length >= 2 && (skeleton(l) === qSk || skeleton(d) === qSk));
+    });
+
+    const box = document.getElementById('searchResults');
+    const me = getSession()?.username?.toLowerCase();
+    box.innerHTML = hits.length ? hits.map(u => `
+      <div class="item">
+        <div class="row" style="cursor:pointer" onclick="openProfile('${u.username}'); switchTab(2);">
+          <img class="avatar" src="${u.avatarUrl || ''}" />
+          <div>
+            <div style="font-weight:700">${u.displayName}</div>
+            <div class="muted">@${u.username}</div>
+          </div>
+        </div>
+        ${me && me !== u.username.toLowerCase() ? `<button onclick="sendFollowRequest('${u.username}')">Follow</button>` : ''}
+      </div>
+    `).join('') : '<div class="muted">No matching Prosperity Music users found.</div>';
+  } catch (e) { showMsg(e.message, true); }
+}
+
+async function sendFollowRequest(target) {
+  const s = getSession();
+  if (!s) return showMsg('Sign in first', true);
+  try {
+    const res = await ghFetch(`https://api.github.com/repos/${target}/${INBOX_REPO}/issues`, {
+      method: 'POST',
+      body: JSON.stringify({ title: `${FOLLOW_PREFIX}${s.username}`, body: `Follow request from @${s.username}` }),
+    });
+    if (!res.ok) throw new Error(`Failed (${res.status}): ${res.text}`);
+    showMsg(`Follow request sent to @${target}!`);
+  } catch (e) { showMsg(e.message, true); }
+}
+
+async function loadIncomingRequests() {
+  const s = getSession();
+  if (!s) return;
+  try {
+    // Auto-accept any pending collaborator invites to prosperity-data
+    const invRes = await ghFetch('https://api.github.com/user/repository_invitations');
+    if (invRes.ok) {
+      for (const inv of JSON.parse(invRes.text)) {
+        if (inv.repository?.name === DATA_REPO) {
+          await ghFetch(`https://api.github.com/user/repository_invitations/${inv.id}`, { method: 'PATCH', body: '{}' });
+        }
+      }
+    }
+    const res = await ghFetch(`https://api.github.com/repos/${s.username}/${INBOX_REPO}/issues?state=open&per_page=50`);
+    const issues = res.ok ? JSON.parse(res.text) : [];
+    const reqs = issues.filter(i => (i.title || '').startsWith(FOLLOW_PREFIX));
+    document.getElementById('reqCount').textContent = `(${reqs.length})`;
+    const box = document.getElementById('requestsList');
+    box.innerHTML = reqs.length ? reqs.map(r => `
+      <div class="item">
+        <div class="row">
+          <img class="avatar" src="${r.user?.avatar_url || ''}" />
+          <div>
+            <div style="font-weight:700">@${r.user?.login}</div>
+            <div class="muted">Wants to follow your private library</div>
+          </div>
+        </div>
+        <div class="row">
+          <button class="green" onclick="respondRequest(${r.number}, '${r.user?.login}', true)">Accept</button>
+          <button class="red" onclick="respondRequest(${r.number}, '${r.user?.login}', false)">Decline</button>
+        </div>
+      </div>
+    `).join('') : '<div class="muted">No pending follow requests.</div>';
+  } catch (e) { showMsg(e.message, true); }
+}
+
+async function respondRequest(issueNumber, fromUser, accept) {
+  const s = getSession();
+  if (!s) return;
+  try {
+    if (accept) {
+      const c = await ghFetch(`https://api.github.com/repos/${s.username}/${DATA_REPO}/collaborators/${fromUser}`, {
+        method: 'PUT',
+        body: JSON.stringify({ permission: 'pull' }),
+      });
+      if (!c.ok && c.status !== 204) throw new Error(`Collaborator grant failed (${c.status})`);
+    }
+    await ghFetch(`https://api.github.com/repos/${s.username}/${INBOX_REPO}/issues/${issueNumber}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ state: 'closed', labels: [accept ? 'accepted' : 'declined'] }),
+    });
+    showMsg(accept ? `Accepted @${fromUser}!` : `Declined @${fromUser}`);
+    loadIncomingRequests();
+  } catch (e) { showMsg(e.message, true); }
+}
+
+async function openProfile(rawUser) {
+  const username = (rawUser || '').trim().replace(/^@/, '');
+  if (!username) return;
+  const view = document.getElementById('profileView');
+  view.innerHTML = '<div class="muted">Loading profile...</div>';
+  try {
+    const pRes = await ghFetch(`https://api.github.com/repos/${username}/${INBOX_REPO}/contents/profile.json`, { raw: true, useEtag: true });
+    if (!pRes.ok) {
+      view.innerHTML = `<div class="muted">No profile found for @${username}.</div>`;
+      return;
+    }
+    const p = JSON.parse(pRes.text);
+    const sRes = await ghFetch(`https://api.github.com/repos/${username}/${DATA_REPO}/contents/likes/page_0.json`, { raw: true, useEtag: true });
+    const cRes = await ghFetch(`https://api.github.com/repos/${username}/${DATA_REPO}/contents/library/catalog.json`, { raw: true, useEtag: true });
+
+    const unlocked = sRes.ok;
+    const songs = unlocked ? JSON.parse(sRes.text) : [];
+    const cat = cRes.ok ? JSON.parse(cRes.text) : null;
+
+    view.innerHTML = `
+      <div class="item" style="margin-bottom:12px">
+        <div class="row">
+          <img class="avatar" src="${p.avatarUrl || ''}" />
+          <div>
+            <div style="font-weight:700; font-size:16px">${p.displayName} <span class="badge ${p.visibility === 'public' ? 'pub' : 'priv'}">${p.visibility.toUpperCase()}</span></div>
+            <div class="muted">@${p.username} · ${p.bio || 'No bio'} · ${p.likedCount} liked songs</div>
+          </div>
+        </div>
+        ${getSession()?.username?.toLowerCase() !== p.username.toLowerCase() ? `<button onclick="sendFollowRequest('${p.username}')">Follow</button>` : ''}
+      </div>
+      ${!unlocked ? `
+        <div class="banner err" style="display:block">🔒 This user's library (${DATA_REPO}) is PRIVATE. Send a Follow Request and wait for them to Accept (and click Refresh + Auto-Accept Invites on your account).</div>
+      ` : `
+        <h3>Songs (${songs.length})</h3>
+        <div class="list">${songs.map(x => `<div class="item"><span>🎵 <b>${x.title}</b> — ${x.artist}</span><span class="muted">${Math.round(x.durationMs/1000)}s</span></div>`).join('')}</div>
+        ${cat ? `
+          <h3 style="margin-top:14px">Albums (${cat.albums.length})</h3>
+          <div class="list">${cat.albums.map(a => `<div class="item"><span>💿 <b>${a.title}</b> — ${a.artist}</span><span class="muted">${a.year}</span></div>`).join('')}</div>
+          <h3 style="margin-top:14px">Playlists (${cat.playlists.length})</h3>
+          <div class="list">${cat.playlists.map(pl => `<div class="item"><span>📂 <b>${pl.title}</b></span><span class="muted">${pl.songCount} songs</span></div>`).join('')}</div>
+          <h3 style="margin-top:14px">Artists (${cat.artists.length})</h3>
+          <div class="list">${cat.artists.map(ar => `<div class="item"><span>🎤 <b>${ar.name}</b></span><span class="muted">${ar.followers}</span></div>`).join('')}</div>
+          <h3 style="margin-top:14px">Podcasts (${cat.podcasts.length})</h3>
+          <div class="list">${cat.podcasts.map(pd => `<div class="item"><span>🎙️ <b>${pd.title}</b> — ${pd.host}</span><span class="muted">${pd.episodeCount} eps</span></div>`).join('')}</div>
+        ` : ''}
+      `}
+    `;
+  } catch (e) { view.innerHTML = `<div class="muted">Error: ${e.message}</div>`; }
+}
+
+renderAuth();
+if (getSession()) loadIncomingRequests();
+</script>
+</body>
+</html>
